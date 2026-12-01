@@ -12,7 +12,7 @@ Fork of [layout-control](https://github.com/rafamel/atom-layout-control).
 - **Dock toggles**: left, bottom, and right dock visibility.
 - **Full screen**: toggle full screen from a separately configurable button to the right of the layout controls.
 - **Layout presets**: 1-4 columns, 1-3 rows, and 2x2 grid.
-- **Hover reveal**: buttons appear on title bar hover.
+- **Hover reveal**: the title bar reveals its controls on strip hover, when a control receives keyboard focus, or when the strip is expanded.
 
 ![Arrange two source panes side by side.](.github/demo.png)
 
@@ -51,15 +51,6 @@ When switching to a layout with fewer panes, the active item from the previously
 ## Customization
 
 The style can be adjusted according to user preferences in the `styles.css` file:
-
-- e.g. make buttons visible all the time instead of only on hover:
-
-  ```css
-  .quick-layout {
-    opacity: 1;
-    pointer-events: auto;
-  }
-  ```
 
 - e.g. show four-columns and grid-3x3 buttons (hidden by default):
 

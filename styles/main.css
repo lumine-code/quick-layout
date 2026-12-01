@@ -5,11 +5,6 @@
   flex-shrink: 0;
   color: var(--text-color-subtle);
 
-  /* Reveal the controls for pointer and keyboard navigation. */
-  opacity: 0;
-  transition: opacity 0.15s ease;
-  pointer-events: none;
-
   /* The title bar stamps `.title-bar-item` on each element it hosts, which is
      what makes these buttons tiles; the theme sizes their height, this sets
      the width. */
@@ -23,21 +18,8 @@
   }
 }
 
-.title-bar .control-tiles:is(:hover, :focus-within) .quick-layout,
-.title-bar.controls-expanded .control-tiles .quick-layout {
-  opacity: 1;
-  pointer-events: auto;
-}
-
 /* Hidden by default */
 #quick-layout-four-columns,
 #quick-layout-grid-3x3 {
   display: none;
-}
-
-/* Respect reduced motion while retaining visible status indicators. */
-@media (prefers-reduced-motion: reduce) {
-  .quick-layout {
-    transition: none;
-  }
 }
