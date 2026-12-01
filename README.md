@@ -42,7 +42,7 @@ Commands available in `lumine-workspace`:
 
 Left click a layout button to apply its preset, alt-click to redistribute items afterward, or middle click to sequentize them. Right click opens a menu containing every action. Dock buttons show their visibility and toggle on left or middle click; their context menu shows the same toggle with its current state.
 
-The Full Screen button toggles its own window on left or middle click. Its context menu offers the same action.
+The Full Screen button toggles its own window on left or middle click. With the Pane Focus package enabled, Alt+left click toggles focus mode for the active center pane in that window. Both actions are available from the button's context menu.
 
 Tooltips show the current state and primary click action with its matching keyboard binding.
 
@@ -86,6 +86,7 @@ The style can be adjusted according to user preferences in the `styles.css` file
 ## Services
 
 - `title-bar`: consumed to add the dock toggle, layout and full screen buttons as control tiles in the title bar.
+- `pane-focus`: consumed to toggle focus mode for the active center pane from the Full Screen button.
 
 ## Contributing
 

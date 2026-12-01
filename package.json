@@ -28,6 +28,9 @@
     "styles",
     "THIRD_PARTY_NOTICES"
   ],
+  "specPackages": [
+    "pane-focus"
+  ],
   "scripts": {
     "test": "lumine --test spec",
     "lint": "eslint . --max-warnings 0",
@@ -42,6 +45,11 @@
     }
   },
   "consumedServices": {
+    "pane-focus": {
+      "versions": {
+        "^1.0.0": "consumePaneFocus"
+      }
+    },
     "title-bar": {
       "versions": {
         "^2.0.0": "consumeTitleBar"

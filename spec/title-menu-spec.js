@@ -97,21 +97,49 @@ describe("Quick Layout title tile menus", () => {
     expect(window.getEditorContainer().getPanes().length).toBe(1);
     expect(tile.getAttribute("data-context-menu-boundary")).toBe("");
   });
-  it("offers the full screen toggle without layout variants and targets its own window", async () => {
+  it("toggles full screen or pane focus in the window that owns the tile", async () => {
     const extra = await lumine.workspace.openEditorWindow({ show: false });
     const tile = extra.getElement().querySelector(".quick-layout-full-screen");
-    const actions = menu(tile).filter((item) => item.command);
-    expect(actions.length).toBe(1);
-    expect(actions[0].label).toBe("Full Screen");
-    expect(actions[0].command).toBe("window:toggle-full-screen");
-    expect(actions[0].commandDetail).toBeUndefined();
-    const dispatch = spyOn(lumine.commands, "dispatch");
-    tile.dispatchEvent(new MouseEvent("click", { button: 0, altKey: true }));
+    const [fullScreen, focusPane] = menu(tile).filter((item) => item.command);
+    expect(fullScreen.label).toBe("Full Screen");
+    expect(fullScreen.command).toBe("window:toggle-full-screen");
+    expect(fullScreen.commandDetail).toBeUndefined();
+    expect(focusPane.label).toBe("Focus Pane");
+    expect(focusPane.commandTarget).toBe("context");
+    const dispatchCommand = lumine.commands.dispatch.bind(lumine.commands);
+    const toggleFullScreen = jasmine.createSpy("toggle full screen");
+    const dispatch = spyOn(lumine.commands, "dispatch").and.callFake((target, command, ...args) =>
+      command === fullScreen.command
+        ? toggleFullScreen(target)
+        : dispatchCommand(target, command, ...args),
+    );
+    const altClick = () => tile.dispatchEvent(new MouseEvent("click", { button: 0, altKey: true }));
+    tile.click();
     tile.dispatchEvent(new MouseEvent("auxclick", { button: 1 }));
-    expect(dispatch).toHaveBeenCalledTimes(2);
-    for (const call of dispatch.calls.all()) {
-      expect(call.args).toEqual([extra.getElement(), "window:toggle-full-screen"]);
+    expect(toggleFullScreen.calls.allArgs()).toEqual([[extra.getElement()], [extra.getElement()]]);
+    toggleFullScreen.calls.reset();
+    expect(lumine.commands.canDispatch(tile, focusPane.command)).toBeFalse();
+    altClick();
+    expect(toggleFullScreen).not.toHaveBeenCalled();
+
+    await lumine.packages.activatePackage("pane-focus");
+    try {
+      expect(lumine.commands.canDispatch(tile, focusPane.command)).toBeTrue();
+      const extraPane = extra.getEditorContainer().getActivePane().getElement();
+      const mainCenter = window.getEditorContainer().getElement();
+      altClick();
+      expect(dispatch).toHaveBeenCalledWith(extra.getElement(), "pane:toggle-focus");
+      expect(extraPane.classList.contains("pane-focus-pane")).toBeTrue();
+      expect(mainCenter.classList.contains("pane-focus")).toBeFalse();
+      expect(toggleFullScreen).not.toHaveBeenCalled();
+      lumine.commands.dispatch(tile, focusPane.command);
+      await waitForFrames(() => !extraPane.classList.contains("pane-focus-pane"), {
+        description: "the tile's menu action restores the detached pane",
+      });
+    } finally {
+      await lumine.packages.deactivatePackage("pane-focus");
     }
+    expect(lumine.commands.canDispatch(tile, focusPane.command)).toBeFalse();
     expect(getComputedStyle(tile).getPropertyValue("-webkit-app-region")).toBe("no-drag");
     const options = tooltips.calls.all().find((call) => call.args[0] === tile).args[1];
     expect(options.keyBindingCommand).toBe("window:toggle-full-screen");
