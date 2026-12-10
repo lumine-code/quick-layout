@@ -47,6 +47,22 @@ describe("quick-layout presentation windows", () => {
     expect(main.getEditorContainer().getPaneItems()).toEqual([mainEditor]);
   });
 
+  it("finishes a grid command before the next layout command changes the same window", async () => {
+    const extra = await lumine.workspace.openEditorWindow({ show: false });
+    const target = extra.getElement();
+    const container = extra.getEditorContainer();
+    const main = lumine.workspace.getMainWindow().getEditorContainer();
+
+    await lumine.commands.dispatch(target, "quick-layout:grid-3x3");
+    expect(container.getPanes().length).toBe(9);
+
+    await lumine.commands.dispatch(target, "quick-layout:one-pane");
+    await settle();
+
+    expect(container.getPanes().length).toBe(1);
+    expect(main.getPanes().length).toBe(1);
+  });
+
   it("redistributes only tabs in the invoking window", async () => {
     const mainEditor = await lumine.workspace.open();
     const extra = await lumine.workspace.openEditorWindow({ show: false });
