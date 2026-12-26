@@ -133,10 +133,10 @@ describe("Quick Layout title tile menus", () => {
     const altClick = () => tile.dispatchEvent(new MouseEvent("click", { button: 0, altKey: true }));
     tile.click();
     tile.dispatchEvent(new MouseEvent("auxclick", { button: 1 }));
-    assert.deepEqual(
-      toggleFullScreen.mock.calls.map((call) => call.arguments),
-      [[extra.getElement()], [extra.getElement()]],
-    );
+    assert.deepEqual(globalThis.callArgs(toggleFullScreen), [
+      [extra.getElement()],
+      [extra.getElement()],
+    ]);
     toggleFullScreen.mock.resetCalls();
     assert.equal(lumine.commands.canDispatch(tile, focusPane.command), false);
     altClick();

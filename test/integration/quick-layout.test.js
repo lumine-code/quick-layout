@@ -232,10 +232,9 @@ describe("quick-layout", () => {
       lumine.config.set("quick-layout.showLayoutButtons", false);
       assert.deepEqual([...titleBar.element.children], [restored]);
       restored.click();
-      assert.deepEqual(
-        dispatch.mock.calls.map((call) => call.arguments),
-        [[workspaceElement, "window:toggle-full-screen"]],
-      );
+      assert.deepEqual(globalThis.callArgs(dispatch), [
+        [workspaceElement, "window:toggle-full-screen"],
+      ]);
     });
 
     it("toggles a dock when its button is clicked", () => {
