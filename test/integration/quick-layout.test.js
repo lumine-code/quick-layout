@@ -1,9 +1,11 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("quick-layout", () => {
   let workspaceElement, mainModule;
 
   beforeEach(async () => {
     workspaceElement = lumine.views.getView(lumine.workspace);
-    jasmine.attachToDOM(workspaceElement);
+    globalThis.attachToDOM(workspaceElement);
     mainModule = (await lumine.packages.activatePackage("quick-layout")).mainModule;
   });
 
@@ -25,18 +27,18 @@ describe("quick-layout", () => {
 
   describe("dock toggles", () => {
     it("toggles the left dock", () => {
-      expect(lumine.workspace.getLeftDock().isVisible()).toBe(false);
+      assert.equal(lumine.workspace.getLeftDock().isVisible(), false);
       dispatch("quick-layout:toggle-left-dock");
-      expect(lumine.workspace.getLeftDock().isVisible()).toBe(true);
+      assert.equal(lumine.workspace.getLeftDock().isVisible(), true);
       dispatch("quick-layout:toggle-left-dock");
-      expect(lumine.workspace.getLeftDock().isVisible()).toBe(false);
+      assert.equal(lumine.workspace.getLeftDock().isVisible(), false);
     });
 
     it("toggles the bottom and right docks", () => {
       dispatch("quick-layout:toggle-bottom-dock");
-      expect(lumine.workspace.getBottomDock().isVisible()).toBe(true);
+      assert.equal(lumine.workspace.getBottomDock().isVisible(), true);
       dispatch("quick-layout:toggle-right-dock");
-      expect(lumine.workspace.getRightDock().isVisible()).toBe(true);
+      assert.equal(lumine.workspace.getRightDock().isVisible(), true);
     });
   });
 
@@ -52,20 +54,20 @@ describe("quick-layout", () => {
     ]) {
       it(`creates ${preset} from one empty pane on the first dispatch`, async () => {
         const center = lumine.workspace.getCenter();
-        expect(getPanes().length).toBe(1);
-        expect(getPanes()[0].getItems()).toEqual([]);
+        assert.equal(getPanes().length, 1);
+        assert.deepEqual(getPanes()[0].getItems(), []);
 
         dispatch(`quick-layout:${preset}`);
         await settle();
-        expect(getPanes().length).toBe(paneCount);
-        expect(center.paneContainer.getRoot().getOrientation()).toBe(orientation);
+        assert.equal(getPanes().length, paneCount);
+        assert.equal(center.paneContainer.getRoot().getOrientation(), orientation);
         for (const pane of getPanes()) {
-          expect(pane.getItems()).toEqual([]);
+          assert.deepEqual(pane.getItems(), []);
         }
 
         dispatch(`quick-layout:${preset}`);
         await settle();
-        expect(getPanes().length).toBe(paneCount);
+        assert.equal(getPanes().length, paneCount);
       });
     }
 
@@ -73,25 +75,25 @@ describe("quick-layout", () => {
       await lumine.workspace.open();
       dispatch("quick-layout:two-columns");
       await settle();
-      expect(getPanes().length).toBe(2);
+      assert.equal(getPanes().length, 2);
 
       dispatch("quick-layout:one-pane");
       await settle();
-      expect(getPanes().length).toBe(1);
+      assert.equal(getPanes().length, 1);
     });
 
     it("creates three columns", async () => {
       await lumine.workspace.open();
       dispatch("quick-layout:three-columns");
       await settle();
-      expect(getPanes().length).toBe(3);
+      assert.equal(getPanes().length, 3);
     });
 
     it("creates a 2x2 grid", async () => {
       await lumine.workspace.open();
       dispatch("quick-layout:grid-2x2");
       await settle();
-      expect(getPanes().length).toBe(4);
+      assert.equal(getPanes().length, 4);
     });
 
     it("keeps the active item focused when reducing panes", async () => {
@@ -100,7 +102,7 @@ describe("quick-layout", () => {
       await settle();
       dispatch("quick-layout:one-pane");
       await settle();
-      expect(lumine.workspace.getCenter().getActivePane().getActiveItem()).toBe(editor);
+      assert.equal(lumine.workspace.getCenter().getActivePane().getActiveItem(), editor);
     });
 
     it("keeps the active right pane without publishing temporary active items", async () => {
@@ -122,13 +124,13 @@ describe("quick-layout", () => {
       await settle();
       subscription.dispose();
 
-      expect(getPanes()).toEqual([rightPane]);
-      expect(rightPane.getActiveItem()).toBe(rightEditor);
-      expect(rightPane.getItems()).toEqual([leftEditor, rightEditor]);
-      expect(activeItems).toEqual([]);
+      assert.deepEqual(getPanes(), [rightPane]);
+      assert.equal(rightPane.getActiveItem(), rightEditor);
+      assert.deepEqual(rightPane.getItems(), [leftEditor, rightEditor]);
+      assert.deepEqual(activeItems, []);
       const rightEditorElement = lumine.views.getView(rightEditor);
-      expect(rightEditorElement.isConnected).toBe(true);
-      expect(rightEditorElement.textContent).toContain("right pane text");
+      assert.equal(rightEditorElement.isConnected, true);
+      assert.ok(rightEditorElement.textContent.includes("right pane text"));
     });
   });
 
@@ -144,13 +146,19 @@ describe("quick-layout", () => {
     it("redistributes items equally across panes", async () => {
       dispatch("quick-layout:redistribute");
       await settle();
-      expect(getPanes().map((pane) => pane.getItems().length)).toEqual([2, 2]);
+      assert.deepEqual(
+        getPanes().map((pane) => pane.getItems().length),
+        [2, 2],
+      );
     });
 
     it("sequentizes items with overflow in the first pane", async () => {
       dispatch("quick-layout:sequentize");
       await settle();
-      expect(getPanes().map((pane) => pane.getItems().length)).toEqual([3, 1]);
+      assert.deepEqual(
+        getPanes().map((pane) => pane.getItems().length),
+        [3, 1],
+      );
     });
   });
 
@@ -185,62 +193,65 @@ describe("quick-layout", () => {
     });
 
     it("adds dock, layout and full screen buttons as control tiles", () => {
-      expect(titleBar.tiles.length).toBe(10);
-      expect(titleBar.element.querySelectorAll(".quick-layout-toggle").length).toBe(3);
-      expect(titleBar.element.querySelectorAll(".quick-layout-layout").length).toBe(6);
+      assert.equal(titleBar.tiles.length, 10);
+      assert.equal(titleBar.element.querySelectorAll(".quick-layout-toggle").length, 3);
+      assert.equal(titleBar.element.querySelectorAll(".quick-layout-layout").length, 6);
       const fullScreen = titleBar.tiles.at(-1);
-      expect(fullScreen.item.classList.contains("quick-layout-full-screen")).toBe(true);
-      expect(fullScreen.priority).toBeGreaterThan(titleBar.tiles.at(-2).priority);
+      assert.equal(fullScreen.item.classList.contains("quick-layout-full-screen"), true);
+      assert.ok(fullScreen.priority > titleBar.tiles.at(-2).priority);
     });
 
     it("removes and restores buttons when settings change", () => {
       lumine.config.set("quick-layout.showLayoutButtons", false);
-      expect(titleBar.tiles.length).toBe(4);
-      expect(titleBar.element.querySelectorAll(".quick-layout-layout").length).toBe(0);
+      assert.equal(titleBar.tiles.length, 4);
+      assert.equal(titleBar.element.querySelectorAll(".quick-layout-layout").length, 0);
 
       lumine.config.set("quick-layout.showLayoutButtons", true);
-      expect(titleBar.tiles.length).toBe(10);
+      assert.equal(titleBar.tiles.length, 10);
 
       lumine.config.set("quick-layout.showDockButtons", false);
-      expect(titleBar.element.querySelectorAll(".quick-layout-toggle").length).toBe(0);
+      assert.equal(titleBar.element.querySelectorAll(".quick-layout-toggle").length, 0);
     });
 
-    it("configures full screen independently and removes detached handlers", () => {
+    it("configures full screen independently and removes detached handlers", (t) => {
       const selector = ".quick-layout-full-screen";
       const button = titleBar.element.querySelector(selector);
       const otherButtons = [...titleBar.element.children].filter((item) => item !== button);
       lumine.config.set("quick-layout.showFullScreenButton", false);
-      expect(titleBar.element.querySelector(selector)).toBeNull();
-      expect([...titleBar.element.children]).toEqual(otherButtons);
-      const dispatch = spyOn(lumine.commands, "dispatch");
+      assert.equal(titleBar.element.querySelector(selector), null);
+      assert.deepEqual([...titleBar.element.children], otherButtons);
+      const dispatch = t.mock.method(lumine.commands, "dispatch", () => {});
       button.click();
-      expect(dispatch).not.toHaveBeenCalled();
+      assert.equal(dispatch.mock.callCount(), 0);
 
       lumine.config.set("quick-layout.showFullScreenButton", true);
       const restored = titleBar.element.querySelector(selector);
-      expect(restored).not.toBe(button);
-      expect(titleBar.tiles.length).toBe(10);
+      assert.notEqual(restored, button);
+      assert.equal(titleBar.tiles.length, 10);
       lumine.config.set("quick-layout.showDockButtons", false);
       lumine.config.set("quick-layout.showLayoutButtons", false);
-      expect([...titleBar.element.children]).toEqual([restored]);
+      assert.deepEqual([...titleBar.element.children], [restored]);
       restored.click();
-      expect(dispatch).toHaveBeenCalledOnceWith(workspaceElement, "window:toggle-full-screen");
+      assert.deepEqual(
+        dispatch.mock.calls.map((call) => call.arguments),
+        [[workspaceElement, "window:toggle-full-screen"]],
+      );
     });
 
     it("toggles a dock when its button is clicked", () => {
       const button = titleBar.element.querySelector("#quick-layout-toggle-left-dock");
-      expect(button).not.toBeNull();
+      assert.notEqual(button, null);
       button.click();
-      expect(lumine.workspace.getLeftDock().isVisible()).toBe(true);
+      assert.equal(lumine.workspace.getLeftDock().isVisible(), true);
     });
 
     it("updates the dock button icon on visibility change", () => {
       const button = titleBar.element.querySelector("#quick-layout-toggle-left-dock");
       const closedIcon = button.innerHTML;
       lumine.workspace.getLeftDock().show();
-      expect(button.innerHTML).not.toBe(closedIcon);
+      assert.notEqual(button.innerHTML, closedIcon);
       lumine.workspace.getLeftDock().hide();
-      expect(button.innerHTML).toBe(closedIcon);
+      assert.equal(button.innerHTML, closedIcon);
     });
   });
 });

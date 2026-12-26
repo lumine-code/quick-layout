@@ -1,8 +1,9 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("quick-layout presentation windows", () => {
   let titleBar;
   beforeEach(async () => {
-    jasmine.useRealClock();
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
     titleBar = (await lumine.packages.activatePackage("title-bar")).mainModule.provideTitleBar();
     await lumine.packages.activatePackage("quick-layout");
   });
@@ -16,19 +17,19 @@ describe("quick-layout presentation windows", () => {
 
   it("adds layout controls to existing and future windows, with docks only in main", async () => {
     const extra = await lumine.workspace.openEditorWindow({ show: false });
-    expect(titleBar.forWindow(extra).getTiles().length).toBe(7);
-    expect(extra.getElement().querySelectorAll(".quick-layout-layout").length).toBe(6);
-    expect(extra.getElement().querySelectorAll(".quick-layout-toggle").length).toBe(0);
-    expect(extra.getElement().querySelectorAll(".quick-layout-full-screen").length).toBe(1);
+    assert.equal(titleBar.forWindow(extra).getTiles().length, 7);
+    assert.equal(extra.getElement().querySelectorAll(".quick-layout-layout").length, 6);
+    assert.equal(extra.getElement().querySelectorAll(".quick-layout-toggle").length, 0);
+    assert.equal(extra.getElement().querySelectorAll(".quick-layout-full-screen").length, 1);
     const main = lumine.workspace.getMainWindow();
-    expect(main.getElement().querySelectorAll(".quick-layout-toggle").length).toBe(3);
+    assert.equal(main.getElement().querySelectorAll(".quick-layout-toggle").length, 3);
     extra.getElement().querySelector("#quick-layout-grid-2x2").click();
     await settle();
-    expect(extra.getEditorContainer().getPanes().length).toBe(4);
-    expect(main.getEditorContainer().getPanes().length).toBe(1);
+    assert.equal(extra.getEditorContainer().getPanes().length, 4);
+    assert.equal(main.getEditorContainer().getPanes().length, 1);
     await lumine.packages.deactivatePackage("quick-layout");
     for (const window of lumine.workspace.getWindows())
-      expect(window.getElement().querySelectorAll(".quick-layout").length).toBe(0);
+      assert.equal(window.getElement().querySelectorAll(".quick-layout").length, 0);
   });
 
   it("captures the invoking container while the global editor belongs to another window", async () => {
@@ -37,14 +38,14 @@ describe("quick-layout presentation windows", () => {
     const extra = await lumine.workspace.openEditorWindow({ show: false });
     const extraEditor = lumine.workspace.buildTextEditor();
     extra.getEditorContainer().getActivePane().activateItem(extraEditor, { activatePane: true });
-    expect(lumine.workspace.getActiveTextEditor()).toBe(extraEditor);
+    assert.equal(lumine.workspace.getActiveTextEditor(), extraEditor);
     lumine.commands.dispatch(main.getElement(), "quick-layout:grid-3x3");
     extra.getEditorContainer().getActivePane().activate();
     await settle();
-    expect(main.getEditorContainer().getPanes().length).toBe(9);
-    expect(extra.getEditorContainer().getPanes().length).toBe(1);
-    expect(extra.getEditorContainer().getPaneItems()).toEqual([extraEditor]);
-    expect(main.getEditorContainer().getPaneItems()).toEqual([mainEditor]);
+    assert.equal(main.getEditorContainer().getPanes().length, 9);
+    assert.equal(extra.getEditorContainer().getPanes().length, 1);
+    assert.deepEqual(extra.getEditorContainer().getPaneItems(), [extraEditor]);
+    assert.deepEqual(main.getEditorContainer().getPaneItems(), [mainEditor]);
   });
 
   it("finishes a grid command before the next layout command changes the same window", async () => {
@@ -54,13 +55,13 @@ describe("quick-layout presentation windows", () => {
     const main = lumine.workspace.getMainWindow().getEditorContainer();
 
     await lumine.commands.dispatch(target, "quick-layout:grid-3x3");
-    expect(container.getPanes().length).toBe(9);
+    assert.equal(container.getPanes().length, 9);
 
     await lumine.commands.dispatch(target, "quick-layout:one-pane");
     await settle();
 
-    expect(container.getPanes().length).toBe(1);
-    expect(main.getPanes().length).toBe(1);
+    assert.equal(container.getPanes().length, 1);
+    assert.equal(main.getPanes().length, 1);
   });
 
   it("redistributes only tabs in the invoking window", async () => {
@@ -72,13 +73,14 @@ describe("quick-layout presentation windows", () => {
     pane.splitRight({ activate: false });
     lumine.commands.dispatch(extra.getElement(), "quick-layout:redistribute");
     await settle();
-    expect(
+    assert.deepEqual(
       extra
         .getEditorContainer()
         .getPanes()
         .map((pane) => pane.getItems().length),
-    ).toEqual([1, 1]);
-    expect(lumine.workspace.getMainWindow().getEditorContainer().getPaneItems()).toEqual([
+      [1, 1],
+    );
+    assert.deepEqual(lumine.workspace.getMainWindow().getEditorContainer().getPaneItems(), [
       mainEditor,
     ]);
   });

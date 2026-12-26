@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("path");
 
 describe("quick-layout title-bar service ownership", () => {
@@ -18,23 +20,23 @@ describe("quick-layout title-bar service ownership", () => {
       path.join(lumine.packages.resolvePackagePath("title-bar"), "lib/control-tiles"),
     );
     const element = document.createElement("div");
-    jasmine.attachToDOM(element);
+    globalThis.attachToDOM(element);
     const bar = new ControlTiles(element);
     bars.push(bar);
     return bar;
   }
 
-  beforeEach(async () => {
-    jasmine.attachToDOM(lumine.views.getView(lumine.workspace));
+  beforeEach(async (t) => {
+    globalThis.attachToDOM(lumine.views.getView(lumine.workspace));
     mainModule = (await lumine.packages.activatePackage("quick-layout")).mainModule;
     bars = [];
     providers = [];
     tooltips = [];
     dockSubscriptions = [];
     const addTooltip = lumine.tooltips.add.bind(lumine.tooltips);
-    spyOn(lumine.tooltips, "add").and.callFake((...args) => {
+    t.mock.method(lumine.tooltips, "add", (...args) => {
       const subscription = addTooltip(...args);
-      spyOn(subscription, "dispose").and.callThrough();
+      t.mock.method(subscription, "dispose");
       tooltips.push(subscription);
       return subscription;
     });
@@ -44,9 +46,9 @@ describe("quick-layout title-bar service ownership", () => {
       lumine.workspace.getRightDock(),
     ]) {
       const subscribe = dock.onDidChangeVisible.bind(dock);
-      spyOn(dock, "onDidChangeVisible").and.callFake((callback) => {
+      t.mock.method(dock, "onDidChangeVisible", (callback) => {
         const subscription = subscribe(callback);
-        spyOn(subscription, "dispose").and.callThrough();
+        t.mock.method(subscription, "dispose");
         dockSubscriptions.push(subscription);
         return subscription;
       });
@@ -66,17 +68,17 @@ describe("quick-layout title-bar service ownership", () => {
     const oldProvider = provide(oldBar);
     const currentBar = createBar();
     provide(currentBar);
-    expect(oldBar.getTiles().length).toBe(10);
-    expect(currentBar.getTiles().length).toBe(10);
+    assert.equal(oldBar.getTiles().length, 10);
+    assert.equal(currentBar.getTiles().length, 10);
     const currentButton = currentBar.element.querySelector("#quick-layout-toggle-left-dock");
 
     oldProvider.dispose();
 
-    expect(oldBar.getTiles().length).toBe(0);
-    expect(currentBar.getTiles().length).toBe(10);
-    expect(currentButton?.isConnected).toBe(true);
+    assert.equal(oldBar.getTiles().length, 0);
+    assert.equal(currentBar.getTiles().length, 10);
+    assert.equal(currentButton?.isConnected, true);
     currentButton?.click();
-    expect(lumine.workspace.getLeftDock().isVisible()).toBe(true);
+    assert.equal(lumine.workspace.getLeftDock().isVisible(), true);
   });
 
   it("shares one bar's controls until the last provider of the same object retires", () => {
@@ -84,13 +86,13 @@ describe("quick-layout title-bar service ownership", () => {
     const first = provide(bar);
     const second = provide(bar);
     const button = bar.element.querySelector("#quick-layout-toggle-left-dock");
-    expect(bar.getTiles().length).toBe(10);
+    assert.equal(bar.getTiles().length, 10);
     first.dispose();
-    expect(bar.getTiles().length).toBe(10);
-    expect(bar.element.querySelector("#quick-layout-toggle-left-dock")).toBe(button);
+    assert.equal(bar.getTiles().length, 10);
+    assert.equal(bar.element.querySelector("#quick-layout-toggle-left-dock"), button);
 
     second.dispose();
-    expect(bar.getTiles().length).toBe(0);
+    assert.equal(bar.getTiles().length, 0);
   });
 
   it("applies configuration to every live bar without replacing unaffected controls", () => {
@@ -100,20 +102,21 @@ describe("quick-layout title-bar service ownership", () => {
     provide(currentBar);
     const dockButton = currentBar.element.querySelector("#quick-layout-toggle-left-dock");
     lumine.config.set("quick-layout.showLayoutButtons", false);
-    expect(oldBar.getTiles().length).toBe(4);
-    expect(currentBar.getTiles().length).toBe(4);
+    assert.equal(oldBar.getTiles().length, 4);
+    assert.equal(currentBar.getTiles().length, 4);
     lumine.config.set("quick-layout.showLayoutButtons", true);
-    expect(oldBar.getTiles().length).toBe(10);
-    expect(currentBar.getTiles().length).toBe(10);
-    expect(currentBar.element.querySelector("#quick-layout-toggle-left-dock")).toBe(dockButton);
+    assert.equal(oldBar.getTiles().length, 10);
+    assert.equal(currentBar.getTiles().length, 10);
+    assert.equal(currentBar.element.querySelector("#quick-layout-toggle-left-dock"), dockButton);
     lumine.config.set("quick-layout.showFullScreenButton", false);
     for (const bar of [oldBar, currentBar]) {
-      expect(bar.getTiles().length).toBe(9);
-      expect(bar.element.querySelector(".quick-layout-full-screen")).toBeNull();
+      assert.equal(bar.getTiles().length, 9);
+      assert.equal(bar.element.querySelector(".quick-layout-full-screen"), null);
     }
     lumine.config.set("quick-layout.showFullScreenButton", true);
     for (const bar of [oldBar, currentBar]) {
-      expect(bar.getTiles().at(-1).getItem().classList.contains("quick-layout-full-screen")).toBe(
+      assert.equal(
+        bar.getTiles().at(-1).getItem().classList.contains("quick-layout-full-screen"),
         true,
       );
     }
@@ -130,15 +133,15 @@ describe("quick-layout title-bar service ownership", () => {
     oldProvider.dispose();
     const icon = oldButton.innerHTML;
     oldButton.click();
-    expect(lumine.workspace.getLeftDock().isVisible()).toBe(false);
+    assert.equal(lumine.workspace.getLeftDock().isVisible(), false);
     lumine.workspace.getLeftDock().show();
-    expect(oldButton.innerHTML).toBe(icon);
-    expect(oldButton.isConnected).toBe(false);
+    assert.equal(oldButton.innerHTML, icon);
+    assert.equal(oldButton.isConnected, false);
     for (const subscription of [...oldTooltips, ...oldDockSubscriptions]) {
-      expect(subscription.dispose).toHaveBeenCalledTimes(1);
+      assert.equal(subscription.dispose.mock.callCount(), 1);
     }
     for (const subscription of tooltips.slice(oldTooltips.length)) {
-      expect(subscription.dispose).not.toHaveBeenCalled();
+      assert.equal(subscription.dispose.mock.callCount(), 0);
     }
   });
 
@@ -147,10 +150,10 @@ describe("quick-layout title-bar service ownership", () => {
     provide(oldBar);
     const currentBar = createBar();
     provide(currentBar).dispose();
-    expect(oldBar.getTiles().length).toBe(10);
-    expect(currentBar.getTiles().length).toBe(0);
+    assert.equal(oldBar.getTiles().length, 10);
+    assert.equal(currentBar.getTiles().length, 0);
     lumine.config.set("quick-layout.showDockButtons", false);
-    expect(oldBar.getTiles().length).toBe(7);
+    assert.equal(oldBar.getTiles().length, 7);
   });
 
   it("does not let a retired activation's direct edge remove newer controls on the same bar", async () => {
@@ -164,8 +167,8 @@ describe("quick-layout title-bar service ownership", () => {
       window: lumine.workspace.getMainWindow(),
     });
     oldEdge.dispose();
-    expect(bar.getTiles().length).toBe(10);
+    assert.equal(bar.getTiles().length, 10);
     currentEdge.dispose();
-    expect(bar.getTiles().length).toBe(0);
+    assert.equal(bar.getTiles().length, 0);
   });
 });
