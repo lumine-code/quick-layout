@@ -96,6 +96,44 @@ describe("quick-layout", () => {
       assert.equal(getPanes().length, 4);
     });
 
+    it("keeps the active editor while splitting a grid without publishing empty panes", (t) => {
+      const pane = getPanes()[0];
+      const editor = lumine.workspace.buildTextEditor();
+      pane.activateItem(editor);
+      const center = lumine.workspace.getCenter();
+      const changes = [];
+      const subscription = center.onDidChangeActivePaneItem((item) => changes.push(item?.id));
+      t.after(() => subscription.dispose());
+
+      dispatch("quick-layout:grid-3x3");
+
+      assert.equal(getPanes().length, 9);
+      assert.equal(center.getActivePane().id, pane.id);
+      assert.equal(center.getActivePaneItem()?.id, editor.id);
+      assert.deepEqual(changes, []);
+    });
+
+    it("leaves an existing grid and its tabs in place when reapplying a preset", () => {
+      dispatch("quick-layout:grid-2x2");
+      const panes = getPanes();
+      const editors = panes.map((pane) => {
+        const editor = lumine.workspace.buildTextEditor();
+        pane.activateItem(editor);
+        return editor;
+      });
+      panes[2].activate();
+      dispatch("quick-layout:grid-2x2");
+      assert.deepEqual(
+        getPanes().map((pane) => pane.id),
+        panes.map((pane) => pane.id),
+      );
+      assert.deepEqual(
+        getPanes().map((pane) => pane.getActiveItem()?.id),
+        editors.map((editor) => editor.id),
+      );
+      assert.equal(lumine.workspace.getCenter().getActivePane().id, panes[2].id);
+    });
+
     it("keeps the active item focused when reducing panes", async () => {
       const editor = await lumine.workspace.open();
       dispatch("quick-layout:two-columns");
@@ -103,6 +141,49 @@ describe("quick-layout", () => {
       dispatch("quick-layout:one-pane");
       await settle();
       assert.equal(lumine.workspace.getCenter().getActivePane().getActiveItem(), editor);
+    });
+
+    it("keeps a tab opened by an observer while collapsing a pane", (t) => {
+      const first = getPanes()[0];
+      const moving = lumine.workspace.buildTextEditor();
+      const second = first.splitRight({ items: [moving], activate: false });
+      const incoming = lumine.workspace.buildTextEditor();
+      const listener = second.onDidRemoveItem(({ item }) => {
+        if (item === moving) second.addItem(incoming);
+      });
+      t.after(() => listener.dispose());
+      const warning = t.mock.method(lumine.notifications, "addWarning", () => {});
+
+      dispatch("quick-layout:one-pane");
+
+      assert.equal(first.getActiveItem()?.id, moving.id);
+      assert.equal(second.isDestroyed(), false);
+      assert.equal(second.getActiveItem()?.id, incoming.id);
+      assert.equal(incoming.isDestroyed(), false);
+      assert.equal(warning.mock.callCount(), 1);
+    });
+
+    it("reports the true insertion index when preserving the middle pane", (t) => {
+      const first = getPanes()[0];
+      const editors = Array.from({ length: 3 }, () => lumine.workspace.buildTextEditor());
+      first.activateItem(editors[0]);
+      const middle = first.splitRight({ items: [editors[1]] });
+      middle.splitRight({ items: [editors[2]], activate: false });
+      const indices = [];
+      const listener = middle.onDidAddItem(({ item, index }) => {
+        indices.push([index, middle.getItems().indexOf(item)]);
+      });
+      t.after(() => listener.dispose());
+      dispatch("quick-layout:one-pane");
+      assert.deepEqual(indices, [
+        [0, 0],
+        [2, 2],
+      ]);
+      assert.deepEqual(
+        middle.getItems().map((item) => item.id),
+        editors.map((item) => item.id),
+      );
+      assert.equal(middle.getActiveItem().id, editors[1].id);
     });
 
     it("keeps the active right pane without publishing temporary active items", async () => {
@@ -132,6 +213,61 @@ describe("quick-layout", () => {
       assert.equal(rightEditorElement.isConnected, true);
       assert.ok(rightEditorElement.textContent.includes("right pane text"));
     });
+  });
+
+  describe("ordered moves between populated panes", () => {
+    function populate(counts) {
+      const initial = getPanes()[0];
+      let pane = initial;
+      const editors = [];
+      for (const [index, count] of counts.entries()) {
+        if (index) pane = pane.splitRight({ activate: false });
+        for (let i = 0; i < count; i++) {
+          const editor = lumine.workspace.buildTextEditor();
+          pane.addItem(editor, { index: i });
+          editors.push(editor);
+        }
+      }
+      return editors;
+    }
+
+    for (const [action, before, after] of [
+      ["redistribute", [5, 2], [4, 3]],
+      ["redistribute", [1, 1, 7], [3, 3, 3]],
+      ["sequentize", [3, 1, 4], [6, 1, 1]],
+      ["sequentize", [0, 3, 1], [2, 1, 1]],
+    ]) {
+      it(`keeps tab order and empty destinations when applying ${action} to ${before}`, (t) => {
+        const previous = lumine.config.get("core.destroyEmptyPanes");
+        t.after(() => lumine.config.set("core.destroyEmptyPanes", previous));
+        lumine.config.set("core.destroyEmptyPanes", true);
+        const editors = populate(before);
+        const panes = getPanes();
+        const active = panes[1].getActiveItem();
+        panes[1].activate();
+        const center = lumine.workspace.getCenter();
+        const changes = [];
+        const subscription = center.onDidChangeActivePaneItem((item) => changes.push(item?.id));
+        t.after(() => subscription.dispose());
+
+        dispatch(`quick-layout:${action}`);
+        assert.deepEqual(
+          getPanes().map((pane) => pane.id),
+          panes.map((pane) => pane.id),
+        );
+        assert.deepEqual(
+          getPanes().map((pane) => pane.getItems().length),
+          after,
+        );
+        assert.deepEqual(
+          getPanes().flatMap((pane) => pane.getItems().map((item) => item.id)),
+          editors.map((editor) => editor.id),
+        );
+        assert.equal(center.getActivePaneItem()?.id, active.id);
+        assert.ok(changes.length <= 1);
+        assert.ok(changes.every((id) => id === active.id));
+      });
+    }
   });
 
   describe("item distribution", () => {
